@@ -1,4 +1,4 @@
-# Work Tools
+# Drugstore El Paracao
 
 Panel personal de herramientas para cálculos de trabajo. Funciona completamente en el navegador y no requiere backend, base de datos ni autenticación.
 
