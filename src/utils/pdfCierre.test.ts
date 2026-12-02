@@ -15,3 +15,15 @@ describe('pdf del cierre', () => {
     expect(filas.at(-1)).toEqual({ etiqueta: 'Gcia Neta Ale', valor: '-$727.100', destacada: true });
   });
 });
+
+describe('pdf sin medios omitidos', () => {
+  it('quita las filas de los medios que el local no usa', () => {
+    const filas = construirBloquesCierre(input, calcularCierreDiario(input), ['pedidosYaEfectivo', 'pedidosYa', 'posnetGetnet']).flat();
+    const etiquetas = filas.map((fila) => fila.etiqueta);
+    expect(etiquetas).not.toContain('PedidosYa efectivo');
+    expect(etiquetas).not.toContain('PedidosYa online');
+    expect(etiquetas).not.toContain('Posnet Getnet');
+    expect(etiquetas).toContain('Rappi');
+    expect(etiquetas).toContain('T');
+  });
+});
