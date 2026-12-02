@@ -1,15 +1,25 @@
+---
+interface Props {
+  /** Payment-method fields this location does not use (hidden in the form and left out of the PDF). */
+  sinMedios?: string[];
+  /** Only Rappi is subtracted in "(-DÉBITO)" (Brown). */
+  soloRappiDescuento?: boolean;
+}
+
+const { sinMedios = [], soloRappiDescuento = false } = Astro.props;
+---
 <section class="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(420px,1.1fr)]" aria-labelledby="cierre-heading">
   <div class="panel self-start p-5 sm:p-7">
     <div class="mb-7 flex items-start justify-between gap-4"><div><p class="eyebrow">Carga de datos</p><h2 id="cierre-heading" class="mt-2 font-display text-3xl font-semibold tracking-tight text-stone-950">Cierre diario</h2></div><span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">ARS</span></div>
-    <form id="cierre-form" class="space-y-5" novalidate>
+    <form id="cierre-form" class="space-y-5" novalidate data-sin-medios={JSON.stringify(sinMedios)} data-solo-rappi={String(soloRappiDescuento)}>
       <label class="field"><span>Fecha de la caja</span><input name="fecha" type="date" required /></label>
       <div class="grid gap-4 sm:grid-cols-2">
         <label class="field"><span>Efectivo</span><input name="efectivo" inputmode="decimal" autocomplete="off" placeholder="0" required /></label>
-        <label class="field"><span>PedidosYa efectivo <small>suma a efectivo</small></span><input name="pedidosYaEfectivo" inputmode="decimal" autocomplete="off" placeholder="0" required /></label>
-        <label class="field"><span>PedidosYa online</span><input name="pedidosYa" inputmode="decimal" autocomplete="off" placeholder="0" required /></label>
+        {!sinMedios.includes('pedidosYaEfectivo') && <label class="field"><span>PedidosYa efectivo <small>suma a efectivo</small></span><input name="pedidosYaEfectivo" inputmode="decimal" autocomplete="off" placeholder="0" required /></label>}
+        {!sinMedios.includes('pedidosYa') && <label class="field"><span>PedidosYa online</span><input name="pedidosYa" inputmode="decimal" autocomplete="off" placeholder="0" required /></label>}
         <label class="field"><span>Transferencia</span><input name="debito" inputmode="decimal" autocomplete="off" placeholder="0" required /></label>
         <label class="field"><span>Rappi <small>suma a débito</small></span><input name="rappi" inputmode="decimal" autocomplete="off" placeholder="0" required /></label>
-        <label class="field"><span>Posnet Getnet <small>suma a débito</small></span><input name="posnetGetnet" inputmode="decimal" autocomplete="off" placeholder="0" required /></label>
+        {!sinMedios.includes('posnetGetnet') && <label class="field"><span>Posnet Getnet <small>suma a débito</small></span><input name="posnetGetnet" inputmode="decimal" autocomplete="off" placeholder="0" required /></label>}
         <label class="field"><span>Posnet Mercado Pago <small>suma a débito</small></span><input name="posnetMercadoPago" inputmode="decimal" autocomplete="off" placeholder="0" required /></label>
         <label class="field"><span>Cuenta corriente <small>suma al total</small></span><input name="cuentaCorriente" inputmode="decimal" autocomplete="off" placeholder="0" required /></label>
         <label class="field"><span>Cigarrillos</span><input name="cigarrillos" inputmode="decimal" autocomplete="off" placeholder="0" required /></label>
@@ -50,6 +60,7 @@
   document.addEventListener('astro:page-load', () => {
   const form = document.querySelector<HTMLFormElement>('#cierre-form');
   if (!form) return;
+  const omitir = JSON.parse(form.dataset.sinMedios ?? '[]') as (keyof CierreDiarioInput)[];
   const results = document.querySelector<HTMLElement>('#results');
   const emptyState = document.querySelector<HTMLElement>('#empty-state');
   const error = document.querySelector<HTMLElement>('#form-error');
@@ -66,12 +77,12 @@
     event.preventDefault();
     const data = new FormData(form);
     const names = ['efectivo', 'pedidosYaEfectivo', 'pedidosYa', 'debito', 'rappi', 'posnetGetnet', 'posnetMercadoPago', 'cuentaCorriente', 'cigarrillos', 'cargas', 'horas'] as const;
-    const values = Object.fromEntries(names.map((name) => [name, parsearNumero(data.get(name))])) as Record<(typeof names)[number], number>;
+    const values = Object.fromEntries(names.map((name) => [name, data.has(name) ? parsearNumero(data.get(name)) : 0])) as Record<(typeof names)[number], number>;
     const fecha = parsearFecha(data.get('fecha'));
     if (!fecha) { mostrarError('Elegí la fecha de la caja.'); return; }
     if (names.some((name) => !Number.isFinite(values[name]) || values[name] < 0)) { mostrarError(mensajeImportes); return; }
     error?.classList.add('hidden');
-    const calculated = calcularCierreDiario(values);
+    const calculated = calcularCierreDiario(values, { soloRappiDescuento: form.dataset.soloRappi === 'true' });
     ultimoCierre = { input: values, result: calculated, fecha };
     Object.entries(calculated).forEach(([key, value]) => {
       const target = document.querySelector<HTMLElement>(`[data-result="${key}"]`);
@@ -87,7 +98,7 @@
   pdfButton?.addEventListener('click', () => {
     if (!ultimoCierre || !preview || !previewFilas) return;
     if (previewFecha) previewFecha.textContent = formatearFechaCierre(ultimoCierre.fecha);
-    previewFilas.replaceChildren(...construirBloquesCierre(ultimoCierre.input, ultimoCierre.result).map((bloque) => {
+    previewFilas.replaceChildren(...construirBloquesCierre(ultimoCierre.input, ultimoCierre.result, omitir).map((bloque) => {
       const bloqueEl = document.createElement('div');
       bloqueEl.className = 'pdf-block';
       bloque.forEach((fila) => {
@@ -108,7 +119,7 @@
     if (!ultimoCierre) return;
     downloadButton.disabled = true;
     try {
-      await descargarPdfCierre(ultimoCierre.input, ultimoCierre.result, ultimoCierre.fecha);
+      await descargarPdfCierre(ultimoCierre.input, ultimoCierre.result, ultimoCierre.fecha, omitir);
     } finally {
       downloadButton.disabled = false;
     }
