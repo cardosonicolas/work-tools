@@ -34,4 +34,13 @@ describe('cierre diario', () => {
     expect(result.baseCalculo).toBe(1126450);
     expect(result.debitoDescontar).toBe(932180);
   });
+
+  it('Brown descuenta solo Rappi de (-DÉBITO) y cuenta el resto en el total', () => {
+    const brown = { efectivo: 323100, pedidosYaEfectivo: 0, pedidosYa: 0, debito: 242000, rappi: 8700, posnetGetnet: 0, posnetMercadoPago: 0, cuentaCorriente: 0, cigarrillos: 130000, cargas: 1200, horas: 103000 };
+    const result = calcularCierreDiario(brown, { soloRappiDescuento: true });
+    expect(result.total).toBe(573800);
+    expect(result.baseCalculo).toBe(442600);
+    expect(result.debitoDescontar).toBe(8700);
+    expect(result.gananciaNetaAle).toBeCloseTo(35833.33, 2);
+  });
 });
