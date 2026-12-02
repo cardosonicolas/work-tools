@@ -8,6 +8,7 @@ Personal, browser-only toolkit of work calculators for an Argentine kiosk (ARS c
 
 Tools (one page each):
 - `/` — Cierre diario (daily cash close): `src/pages/index.astro`
+- `/brown` — Cierre Brown: same component with `sinMedios` (PedidosYa efectivo, PedidosYa online and Posnet Getnet hidden and left out of the PDF). `src/pages/brown.astro`
 
 ## Commands
 
